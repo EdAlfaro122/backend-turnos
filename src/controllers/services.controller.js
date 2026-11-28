@@ -7,18 +7,8 @@ const isValidId = (id) => mongoose.isObjectIdOrHexString(id);
 
 export const getServices = async (req, res) => {
   try {
-    const { category, available } = req.query;
-    const filters = {};
-
-    if (category) filters.category = category;
-
-    if (available !== undefined) {
-      filters.available = available === "true";
-    }
-
-    const services = await servicesService.getServices(filters);
-
-    res.status(200).json(services);
+    const result = await servicesService.getPaginatedServices(res.locals.validated);
+    res.status(200).json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -46,7 +36,7 @@ export const getServiceById = async (req, res) => {
 
 export const createService = async (req, res) => {
   try {
-    const newService = await servicesService.createService(req.body);
+    const newService = await servicesService.createService(res.locals.validated);
 
     req.app.get("io")?.emit("services:changed");
     res.status(201).json(newService);
@@ -63,7 +53,7 @@ export const updateService = async (req, res) => {
       return res.status(400).json({ error: "ID de servicio inválido" });
     }
 
-    const updatedService = await servicesService.updateService(id, req.body);
+    const updatedService = await servicesService.updateService(id, res.locals.validated);
 
     if (!updatedService) {
       return res.status(404).json({ error: "Servicio no encontrado" });

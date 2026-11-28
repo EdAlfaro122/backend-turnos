@@ -9,6 +9,10 @@ class ServicesRepository {
     return this.dao.getAll();
   }
 
+  getPage(filters, sort, skip, limit) {
+    return this.dao.getPage(filters, sort, skip, limit);
+  }
+
   getById(id) {
     return this.dao.getById(id);
   }

@@ -7,7 +7,7 @@ const isValidId = (id) => mongoose.isObjectIdOrHexString(id);
 
 export const createBooking = async (req, res) => {
   try {
-    const newBooking = await bookingsService.createBooking(req.body);
+    const newBooking = await bookingsService.createBooking(res.locals.validated);
 
     res.status(201).json(newBooking);
   } catch (error) {
@@ -37,14 +37,7 @@ export const getBookingById = async (req, res) => {
 
 export const addServiceToBooking = async (req, res) => {
   try {
-    const bookingId = req.params.bid;
-    const serviceId = req.params.sid;
-
-    if (!isValidId(bookingId) || !isValidId(serviceId)) {
-      return res
-        .status(400)
-        .json({ error: "ID de reserva o servicio inválido" });
-    }
+    const { bid: bookingId, sid: serviceId } = res.locals.validated;
 
     const result = await bookingsService.addServiceToBooking(
       bookingId,

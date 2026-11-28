@@ -25,13 +25,28 @@ class BookingsDAO {
     return formatBooking(booking);
   }
 
-  async update(id, updatedData) {
-    const updatedBooking = await Booking.findByIdAndUpdate(id, updatedData, {
-      new: true,
-      runValidators: true,
-    });
+  async getByIdWithServices(id) {
+    const booking = await Booking.findById(id).populate("services.service", "-__v");
 
-    return formatBooking(updatedBooking);
+    return formatBooking(booking);
+  }
+
+  async addService(id, serviceId) {
+    const options = { returnDocument: "after", runValidators: true };
+    // Solo se inserta si la referencia aún no existe, incluso con solicitudes simultáneas.
+    const inserted = await Booking.findOneAndUpdate(
+      { _id: id, "services.service": { $ne: serviceId } },
+      { $push: { services: { service: serviceId, quantity: 1 } } },
+      options,
+    );
+    if (inserted) return formatBooking(inserted);
+
+    const incremented = await Booking.findOneAndUpdate(
+      { _id: id, "services.service": serviceId },
+      { $inc: { "services.$.quantity": 1 } },
+      options,
+    );
+    return formatBooking(incremented);
   }
 
   async getAll() {
