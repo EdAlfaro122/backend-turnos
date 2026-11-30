@@ -9,6 +9,7 @@ API REST para la gestión de servicios y reservas, desarrollada con Node.js, Exp
 - MongoDB Atlas
 - Mongoose
 - dotenv
+- Zod
 
 ## Arquitectura
 
@@ -19,6 +20,7 @@ El proyecto utiliza una arquitectura en capas:
 - **Services:** lógica de negocio.
 - **Repositories:** abstracción del acceso a datos.
 - **DAO:** operaciones de persistencia mediante Mongoose.
+- **Validation:** esquemas Zod y middleware para validar la entrada HTTP.
 - **Models:** esquemas de MongoDB.
 
 ## Instalación
@@ -76,7 +78,7 @@ node src/seed.js
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| GET | `/api/services` | Obtener todos los servicios |
+| GET | `/api/services` | Listar servicios con filtros, ordenamiento y paginación |
 | GET | `/api/services/:sid` | Obtener un servicio por ID |
 | POST | `/api/services` | Crear un servicio |
 | PUT | `/api/services/:sid` | Actualizar un servicio |
@@ -87,8 +89,57 @@ node src/seed.js
 | Método | Endpoint | Descripción |
 |---|---|---|
 | POST | `/api/bookings` | Crear una reserva |
-| GET | `/api/bookings/:bid` | Obtener una reserva por ID |
+| GET | `/api/bookings/:bid` | Obtener una reserva por ID con sus servicios completos |
 | POST | `/api/bookings/:bid/services/:sid` | Agregar un servicio a una reserva |
+
+## Consultas avanzadas de servicios
+
+`GET /api/services` acepta estos parámetros:
+
+| Parámetro | Valores |
+|---|---|
+| `category` | Nombre exacto de la categoría |
+| `available` | `true` o `false` |
+| `page` | Entero positivo, por defecto `1` |
+| `limit` | Entero entre `1` y `100`, por defecto `10` |
+| `sortBy` | `name`, `price`, `duration`, `category`, `available` o `_id` (por defecto) |
+| `order` | `asc` (por defecto) o `desc` |
+
+```bash
+curl 'http://localhost:8080/api/services?category=Consultas&available=true'
+curl 'http://localhost:8080/api/services?page=2&limit=5&sortBy=price&order=desc'
+```
+
+La respuesta incluye `services`, `total` (cantidad tras aplicar filtros), `page`, `limit`,
+`totalPages`, `hasPrevPage` y `hasNextPage`. Una página fuera de rango devuelve una
+lista vacía. Si ningún servicio coincide, `totalPages` es `0`.
+
+## Validaciones de entrada
+
+| Endpoint | Validación con Zod |
+|---|---|
+| `POST /api/services` | Exige nombre, descripción y categoría con texto, duración entera positiva, precio no negativo y disponibilidad booleana. |
+| `PUT /api/services/:sid` | Acepta cambios parciales con las mismas reglas. Exige al menos un campo válido. |
+| `POST /api/bookings` | Exige nombre, email válido, fecha `AAAA-MM-DD`, hora `HH:mm` y estado `pending`, `confirmed` o `cancelled`. La reserva se crea con la lista de servicios vacía. |
+| `POST /api/bookings/:bid/services/:sid` | Valida ambos parámetros como ObjectId. La operación agrega una unidad por llamada y no requiere cuerpo. |
+| `GET /api/services` | Valida los parámetros de consulta según la tabla anterior. |
+
+Las entradas inválidas devuelven HTTP `400` con un objeto `{ "error": "Datos inválidos. …" }` antes de consultar MongoDB.
+
+## Consultar una reserva con sus servicios
+
+Reemplaza `ID_DE_RESERVA` e `ID_DE_SERVICIO` por los identificadores devueltos por la API.
+
+```bash
+curl -X POST http://localhost:8080/api/bookings/ID_DE_RESERVA/services/ID_DE_SERVICIO
+curl http://localhost:8080/api/bookings/ID_DE_RESERVA
+```
+
+El GET devuelve `clientName`, `clientEmail`, `date`, `time`, `status` y `services`.
+Cada elemento de `services` contiene `quantity` y, mediante `populate`, el documento
+del servicio con su nombre, descripción, duración, precio, categoría y disponibilidad.
+MongoDB guarda el ObjectId de ese servicio junto a la cantidad. Si el servicio
+referenciado fue eliminado, Mongoose devuelve `service: null`.
 
 ## Modelos
 

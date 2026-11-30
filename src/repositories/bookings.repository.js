@@ -17,8 +17,12 @@ class BookingsRepository {
     return this.dao.getById(id);
   }
 
-  update(id, updatedData) {
-    return this.dao.update(id, updatedData);
+  getByIdWithServices(id) {
+    return this.dao.getByIdWithServices(id);
+  }
+
+  addService(id, serviceId) {
+    return this.dao.addService(id, serviceId);
   }
 }
 

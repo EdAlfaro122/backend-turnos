@@ -19,6 +19,15 @@ class ServicesDAO {
     return services.map(formatService);
   }
 
+  async getPage(filters, sort, skip, limit) {
+    const [services, total] = await Promise.all([
+      Service.find(filters).sort(sort).skip(skip).limit(limit),
+      Service.countDocuments(filters),
+    ]);
+
+    return { services: services.map(formatService), total };
+  }
+
   async getById(id) {
     const service = await Service.findById(id);
 
@@ -33,7 +42,7 @@ class ServicesDAO {
 
   async update(id, updatedData) {
     const updatedService = await Service.findByIdAndUpdate(id, updatedData, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     });
 

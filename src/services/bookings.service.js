@@ -8,22 +8,6 @@ class BookingsService {
   }
 
   async createBooking(bookingData) {
-    const requiredFields = [
-      "clientName",
-      "clientEmail",
-      "date",
-      "time",
-      "status",
-    ];
-
-    const hasAllFields = requiredFields.every(
-      (field) => bookingData[field] !== undefined,
-    );
-
-    if (!hasAllFields) {
-      throw new Error("La reserva está incompleta");
-    }
-
     return await this.bookingsRepository.create({
       ...bookingData,
       services: [],
@@ -35,7 +19,7 @@ class BookingsService {
   }
 
   async getBookingById(id) {
-    return await this.bookingsRepository.getById(id);
+    return await this.bookingsRepository.getByIdWithServices(id);
   }
 
   async addServiceToBooking(bookingId, serviceId) {
@@ -51,24 +35,8 @@ class BookingsService {
       return { error: "Servicio no encontrado" };
     }
 
-    const bookingServices = booking.services || [];
-
-    const existingService = bookingServices.find(
-      (item) => item.service.toString() === serviceId.toString(),
-    );
-
-    if (existingService) {
-      existingService.quantity += 1;
-    } else {
-      bookingServices.push({
-        service: serviceId,
-        quantity: 1,
-      });
-    }
-
-    return await this.bookingsRepository.update(bookingId, {
-      services: bookingServices,
-    });
+    const updatedBooking = await this.bookingsRepository.addService(bookingId, service._id);
+    return updatedBooking ?? { error: "Reserva no encontrada" };
   }
 }
 

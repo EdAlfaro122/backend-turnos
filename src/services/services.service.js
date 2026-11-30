@@ -5,22 +5,29 @@ class ServicesService {
     this.repository = new ServicesRepository();
   }
 
-  async getServices(filters = {}) {
-    let services = await this.repository.getAll();
+  getServices() {
+    return this.repository.getAll();
+  }
 
-    if (filters.category) {
-      services = services.filter(
-        (service) => service.category === filters.category,
-      );
-    }
+  async getPaginatedServices({ category, available, page, limit, sortBy, order }) {
+    const filters = {};
+    if (category !== undefined) filters.category = category;
+    if (available !== undefined) filters.available = available;
 
-    if (filters.available !== undefined) {
-      services = services.filter(
-        (service) => service.available === filters.available,
-      );
-    }
+    const direction = order === "desc" ? -1 : 1;
+    const sort = { [sortBy]: direction };
+    if (sortBy !== "_id") sort._id = 1;
 
-    return services;
+    const { services, total } = await this.repository.getPage(
+      filters, sort, (page - 1) * limit, limit,
+    );
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      services, total, page, limit, totalPages,
+      hasPrevPage: page > 1 && totalPages > 0,
+      hasNextPage: page < totalPages,
+    };
   }
 
   async getServiceById(id) {
@@ -28,23 +35,6 @@ class ServicesService {
   }
 
   async createService(serviceData) {
-    const requiredFields = [
-      "name",
-      "description",
-      "duration",
-      "price",
-      "category",
-      "available",
-    ];
-
-    const hasAllFields = requiredFields.every(
-      (field) => serviceData[field] !== undefined,
-    );
-
-    if (!hasAllFields) {
-      throw new Error("El servicio está incompleto");
-    }
-
     return await this.repository.create(serviceData);
   }
 
