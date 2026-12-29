@@ -3,7 +3,8 @@ import { renderBookings, renderServices } from "../controllers/views.controller.
 
 const router = express.Router();
 
-router.get("/services", renderServices);
+router.get("/services", renderServices());
+router.get("/availability", renderServices(true));
 router.get("/bookings", renderBookings);
 
 export default router;

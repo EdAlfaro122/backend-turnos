@@ -24,6 +24,7 @@ const bookingSchema = new mongoose.Schema({
   },
   services: [
     {
+      _id: false,
       service: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Service",

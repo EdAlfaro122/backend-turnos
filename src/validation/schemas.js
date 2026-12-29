@@ -24,8 +24,10 @@ export const createBookingSchema = z.object({
   clientEmail: z.email(),
   date: z.iso.date(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "debe tener formato HH:mm"),
-  status: z.enum(["pending", "confirmed", "cancelled"]),
-});
+}).strict();
+
+export const serviceIdSchema = z.object({ sid: objectId });
+export const bookingIdSchema = z.object({ bid: objectId });
 
 export const addServiceSchema = z.object({
   bid: objectId,
@@ -40,9 +42,9 @@ export const servicesQuerySchema = z.object({
   available: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   page: positiveInteger.default(1),
   limit: positiveInteger.pipe(z.number().max(100)).default(10),
-  sortBy: z.enum(["name", "price", "duration", "category", "available", "_id"]).default("_id"),
+  sortBy: z.enum(["price", "duration"]).default("price"),
   order: z.enum(["asc", "desc"]).default("asc"),
-}).refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit), {
+}).strict().refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit), {
   path: ["page"],
   message: "excede el rango de paginación",
 });

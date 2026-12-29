@@ -13,8 +13,8 @@ const formatService = (service) => {
 };
 
 class ServicesDAO {
-  async getAll() {
-    const services = await Service.find();
+  async getAll(filters) {
+    const services = await Service.find(filters).sort({ price: 1, _id: 1 });
 
     return services.map(formatService);
   }

@@ -4,10 +4,11 @@ import ServicesService from "../services/services.service.js";
 const bookingsService = new BookingsService();
 const servicesService = new ServicesService();
 
-export const renderServices = async (req, res) => {
-  const services = await servicesService.getServices();
+export const renderServices = (onlyAvailable = false) => async (req, res) => {
+  const services = await servicesService.getServices(onlyAvailable ? { available: true } : {});
+  const title = onlyAvailable ? "Servicios disponibles" : "Servicios";
   res.set("Cache-Control", "no-store");
-  res.render("services", { title: "Servicios", services, liveServices: true });
+  res.render("services", { title, onlyAvailable, services, liveServices: true });
 };
 
 export const renderBookings = async (req, res) => {

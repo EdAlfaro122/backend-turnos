@@ -1,55 +1,36 @@
-import mongoose from "mongoose";
 import BookingsService from "../services/bookings.service.js";
 
 const bookingsService = new BookingsService();
 
-const isValidId = (id) => mongoose.isObjectIdOrHexString(id);
-
 export const createBooking = async (req, res) => {
-  try {
-    const newBooking = await bookingsService.createBooking(res.locals.validated);
+  const newBooking = await bookingsService.createBooking(res.locals.validated.body);
 
-    res.status(201).json(newBooking);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
+  res.status(201).json(newBooking);
 };
 
 export const getBookingById = async (req, res) => {
-  try {
-    const id = req.params.bid;
+  const id = res.locals.validated.params.bid;
 
-    if (!isValidId(id)) {
-      return res.status(400).json({ error: "ID de reserva inválido" });
-    }
+  const booking = await bookingsService.getBookingById(id);
 
-    const booking = await bookingsService.getBookingById(id);
-
-    if (!booking) {
-      return res.status(404).json({ error: "Reserva no encontrada" });
-    }
-
-    res.status(200).json(booking);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  if (!booking) {
+    return res.status(404).json({ error: "Reserva no encontrada" });
   }
+
+  res.status(200).json(booking);
 };
 
 export const addServiceToBooking = async (req, res) => {
-  try {
-    const { bid: bookingId, sid: serviceId } = res.locals.validated;
+  const { bid: bookingId, sid: serviceId } = res.locals.validated.params;
 
-    const result = await bookingsService.addServiceToBooking(
-      bookingId,
-      serviceId,
-    );
+  const result = await bookingsService.addServiceToBooking(
+    bookingId,
+    serviceId,
+  );
 
-    if (result.error) {
-      return res.status(404).json({ error: result.error });
-    }
-
-    res.status(200).json(result);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  if (result.error) {
+    return res.status(404).json({ error: result.error });
   }
+
+  res.status(200).json(result);
 };

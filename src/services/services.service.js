@@ -5,8 +5,8 @@ class ServicesService {
     this.repository = new ServicesRepository();
   }
 
-  getServices() {
-    return this.repository.getAll();
+  getServices(filters = {}) {
+    return this.repository.getAll(filters);
   }
 
   async getPaginatedServices({ category, available, page, limit, sortBy, order }) {
@@ -15,8 +15,7 @@ class ServicesService {
     if (available !== undefined) filters.available = available;
 
     const direction = order === "desc" ? -1 : 1;
-    const sort = { [sortBy]: direction };
-    if (sortBy !== "_id") sort._id = 1;
+    const sort = { [sortBy]: direction, _id: 1 };
 
     const { services, total } = await this.repository.getPage(
       filters, sort, (page - 1) * limit, limit,
@@ -24,8 +23,8 @@ class ServicesService {
     const totalPages = Math.ceil(total / limit);
 
     return {
-      services, total, page, limit, totalPages,
-      hasPrevPage: page > 1 && totalPages > 0,
+      status: "success", payload: services, total, page, limit, totalPages,
+      hasPrevPage: page > 1 && page - 1 <= totalPages,
       hasNextPage: page < totalPages,
     };
   }

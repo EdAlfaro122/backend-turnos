@@ -8,9 +8,10 @@ import {
   deleteService,
 } from "../controllers/services.controller.js";
 
-import { validate } from "../validation/validate.js";
+import { validate } from "../middlewares/validate.js";
 import {
   createServiceSchema,
+  serviceIdSchema,
   servicesQuerySchema,
   updateServiceSchema,
 } from "../validation/schemas.js";
@@ -18,9 +19,12 @@ import {
 const router = express.Router();
 
 router.get("/", validate(servicesQuerySchema, "query"), getServices);
-router.get("/:sid", getServiceById);
+router.route("/:sid")
+  .all(validate(serviceIdSchema, "params"))
+  .get(getServiceById)
+  .put(validate(updateServiceSchema), updateService)
+  .delete(deleteService);
 router.post("/", validate(createServiceSchema), createService);
-router.put("/:sid", validate(updateServiceSchema), updateService);
-router.delete("/:sid", deleteService);
+
 
 export default router;

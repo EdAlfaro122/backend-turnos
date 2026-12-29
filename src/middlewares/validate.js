@@ -9,6 +9,7 @@ export const validate = (schema, source = "body") => (req, res, next) => {
     return res.status(400).json({ error: `Datos inválidos. ${details.join(". ")}` });
   }
 
-  res.locals.validated = result.data;
+  res.locals.validated ??= {};
+  res.locals.validated[source] = result.data;
   next();
 };

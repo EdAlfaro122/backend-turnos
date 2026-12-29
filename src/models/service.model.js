@@ -11,10 +11,13 @@ const serviceSchema = new mongoose.Schema({
   },
   duration: {
     type: Number,
+    min: 1,
+    validate: Number.isInteger,
     required: true,
   },
   price: {
     type: Number,
+    min: 0,
     required: true,
   },
   category: {

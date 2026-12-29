@@ -5,8 +5,8 @@ class ServicesRepository {
     this.dao = new ServicesDAO();
   }
 
-  getAll() {
-    return this.dao.getAll();
+  getAll(filters) {
+    return this.dao.getAll(filters);
   }
 
   getPage(filters, sort, skip, limit) {

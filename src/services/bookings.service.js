@@ -10,6 +10,7 @@ class BookingsService {
   async createBooking(bookingData) {
     return await this.bookingsRepository.create({
       ...bookingData,
+      status: "pending",
       services: [],
     });
   }

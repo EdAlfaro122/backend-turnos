@@ -1,171 +1,135 @@
-# Backend Turnos
+# Sistema Backend de Turnos y Reservas
 
-API REST para la gestión de servicios y reservas, desarrollada con Node.js, Express y MongoDB Atlas mediante Mongoose.
+Proyecto final de Backend I. Permite administrar un catálogo de servicios, crear reservas y asociarles servicios por cantidad. Las vistas del catálogo se actualizan en tiempo real.
 
-## Tecnologías
+## Puesta en marcha
 
-- Node.js
-- Express
-- MongoDB Atlas
-- Mongoose
-- dotenv
-- Zod
+Requisitos: Node.js 24, npm, Git y una base de MongoDB Atlas.
+
+```sh
+git clone https://github.com/EdAlfaro122/backend-turnos.git
+cd backend-turnos
+npm ci
+cp .env.example .env
+```
+
+En Atlas, crea un usuario de base de datos con permiso de lectura y escritura sobre la base del proyecto y autoriza tu IP en el acceso de red. Copia la cadena de conexión para Node.js y completa el archivo local `.env` con tus datos. Codifica los caracteres especiales del usuario y la contraseña para usarlos en la URI.
+
+```dotenv
+PORT=8080
+NODE_ENV=development
+MONGO_URI=mongodb+srv://USUARIO:CLAVE@CLUSTER.mongodb.net/turnos?retryWrites=true&w=majority
+```
+
+- `PORT` define el puerto HTTP.
+- `NODE_ENV` identifica el entorno de ejecución.
+- `MONGO_URI` indica el clúster, las credenciales y el nombre de la base de datos. Mantén el archivo `.env` fuera de Git.
+
+Ejecuta `npm start` o `npm run dev` para reiniciar al guardar cambios. El servidor espera a que Mongoose se conecte antes de escuchar peticiones. Si la conexión falla, revisa la URI, el acceso de red y el estado del clúster.
 
 ## Arquitectura
 
-El proyecto utiliza una arquitectura en capas:
+JavaScript con módulos ESM y Express 5. En `src/`, las rutas enlazan los middlewares de validación con los controladores HTTP. Los servicios aplican las reglas de negocio, los repositorios delegan en los DAO y estos consultan MongoDB mediante modelos Mongoose. Zod valida entradas, Dotenv carga la configuración, Handlebars genera HTML y Socket.io notifica cambios al navegador.
 
-- **Routes:** definición de endpoints.
-- **Controllers:** gestión de peticiones y respuestas HTTP.
-- **Services:** lógica de negocio.
-- **Repositories:** abstracción del acceso a datos.
-- **DAO:** operaciones de persistencia mediante Mongoose.
-- **Validation:** esquemas Zod y middleware para validar la entrada HTTP.
-- **Models:** esquemas de MongoDB.
+## API REST
 
-## Instalación
+Base local: `http://localhost:8080`. Envía los cuerpos en JSON con `Content-Type: application/json`. Sustituye `:sid` y `:bid` por los valores de `_id` de servicio y reserva.
 
-Clonar el repositorio:
+| Método | Ruta | Resultado |
+| --- | --- | --- |
+| GET | `/api/services` | 200 · Listado paginado |
+| GET | `/api/services/:sid` | 200 · Detalle |
+| POST | `/api/services` | 201 · Servicio creado |
+| PUT | `/api/services/:sid` | 200 · Servicio actualizado parcialmente |
+| DELETE | `/api/services/:sid` | 200 · Servicio eliminado |
+| POST | `/api/bookings` | 201 · Reserva pendiente sin servicios |
+| GET | `/api/bookings/:bid` | 200 · Reserva con servicios completos y cantidades |
+| POST | `/api/bookings/:bid/services/:sid` | 200 · Agrega una unidad sin requerir cuerpo |
 
-```bash
-git clone https://github.com/EdAlfaro122/backend-turnos
-cd backend-turnos
+### Probar el flujo completo
+
+En otra terminal de Bash o Zsh, ejecuta los bloques en orden. Las variables SID y BID capturan automáticamente los identificadores.
+
+```sh
+API=http://localhost:8080/api
+obtener_id() { node -p 'JSON.parse(require("node:fs").readFileSync(0,"utf8"))._id'; }
+
+SID=$(curl -fsS "$API/services" -H 'Content-Type: application/json' \
+  -d '{"name":"Yoga","description":"Clase grupal","duration":45,"price":15,"category":"Bienestar","available":true}' | obtener_id)
+curl "$API/services/$SID"
+curl -X PUT "$API/services/$SID" -H 'Content-Type: application/json' -d '{"price":18}'
+
+BID=$(curl -fsS "$API/bookings" -H 'Content-Type: application/json' \
+  -d '{"clientName":"Ana Pérez","clientEmail":"ana@example.org","date":"2028-05-20","time":"09:30"}' | obtener_id)
+curl -X POST "$API/bookings/$BID/services/$SID"
+curl -X POST "$API/bookings/$BID/services/$SID"
+curl "$API/bookings/$BID"
 ```
 
-Instalar dependencias:
+La reserva comienza con `status: "pending"` y `services: []`. Cada elemento guarda únicamente `{ service: ObjectId, quantity: Number }`. La primera asociación comprueba ambos recursos y asigna una unidad. Al repetirla se incrementa la cantidad a 2 en la misma entrada. El GET utiliza `populate("services.service")` para mostrar los datos actuales del servicio sin copiarlos en la reserva.
 
-```bash
-npm install
+### Consultar el catálogo
+
+| Parámetro | Valores | Predeterminado |
+| --- | --- | --- |
+| category | Texto no vacío, coincidencia exacta | Todas |
+| available | true o false | Ambos |
+| page | Entero positivo | 1 |
+| limit | Entero de 1 a 100 | 10 |
+| sortBy | price o duration | price |
+| order | asc o desc | asc |
+
+```sh
+curl "$API/services?category=Bienestar&available=true&page=1&limit=5&sortBy=duration&order=desc"
+curl "$API/services?available=false&sortBy=price&order=asc&page=2&limit=10"
 ```
 
-Crear un archivo `.env` en la raíz del proyecto tomando como referencia `.env.example`:
+Ejemplo de respuesta sin coincidencias:
 
-```env
-PORT=8080
-NODE_ENV=development
-MONGO_URI=TU_URI_DE_MONGODB_ATLAS
+```json
+{
+  "status": "success",
+  "payload": [],
+  "total": 0,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 0,
+  "hasPrevPage": false,
+  "hasNextPage": false
+}
 ```
 
-Reemplazar el valor de `MONGO_URI` por la URI de conexión propia de MongoDB Atlas.
+El total cuenta todos los documentos filtrados antes de paginar. Los empates se resuelven por `_id` ascendente.
 
-## Ejecución
+### Validación y errores
 
-Iniciar el servidor en desarrollo:
+- Servicio: nombre, descripción y categoría con texto, duración entera positiva en minutos, precio numérico desde cero y disponibilidad booleana. PUT requiere al menos un campo permitido y rechaza cambios de identificador.
+- Reserva: nombre, correo válido, fecha real YYYY-MM-DD y hora HH:mm de 00:00 a 23:59. El servidor define estado y servicios.
+- Identificadores: 24 caracteres hexadecimales. La existencia se comprueba por separado.
+- HTTP 400 indica datos inválidos, 404 indica un recurso inexistente y 500 indica un fallo interno. Los errores se entregan en el campo `error`.
 
-```bash
-npm run dev
+```sh
+curl -i "$API/services?limit=101"
+curl -i "$API/services/invalido"
+curl -i -X PUT "$API/services/$SID" -H 'Content-Type: application/json' -d '{}'
 ```
 
-El servidor estará disponible en:
+## Vistas y tiempo real
 
-`http://localhost:8080`
+Abre [Servicios](http://localhost:8080/views/services) y [Disponibilidad](http://localhost:8080/views/availability) en dos pestañas. [Reservas](http://localhost:8080/views/bookings) muestra fecha, hora y estado.
 
-## Migración inicial
+Con el servicio anterior, ejecuta:
 
-Los archivos JSON ubicados en `src/data/` contienen los datos originales utilizados para la migración.
-
-Para ejecutar la migración inicial:
-
-```bash
-node src/seed.js
+```sh
+curl -X PUT "$API/services/$SID" -H 'Content-Type: application/json' -d '{"available":false}'
 ```
 
-**Importante:** el script comprueba que las colecciones estén vacías para evitar duplicar registros. Debe ejecutarse únicamente cuando corresponda realizar la migración inicial.
+Yoga debe figurar como no disponible en la primera pestaña y desaparecer de la segunda. Tras cada alta, actualización o eliminación exitosa, el servidor emite `services:changed`. El navegador solicita de nuevo la vista y reemplaza solo el listado. También sincroniza al reconectarse.
 
-## Endpoints
+Para probar la eliminación al terminar, ejecuta `curl -X DELETE "$API/services/$SID"`. La eliminación es física. Si consultas una reserva que conservaba esa referencia, populate devuelve `null` para el servicio eliminado.
 
-### Servicios
+## Pruebas
 
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/api/services` | Listar servicios con filtros, ordenamiento y paginación |
-| GET | `/api/services/:sid` | Obtener un servicio por ID |
-| POST | `/api/services` | Crear un servicio |
-| PUT | `/api/services/:sid` | Actualizar un servicio |
-| DELETE | `/api/services/:sid` | Eliminar un servicio |
-
-### Reservas
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| POST | `/api/bookings` | Crear una reserva |
-| GET | `/api/bookings/:bid` | Obtener una reserva por ID con sus servicios completos |
-| POST | `/api/bookings/:bid/services/:sid` | Agregar un servicio a una reserva |
-
-## Consultas avanzadas de servicios
-
-`GET /api/services` acepta estos parámetros:
-
-| Parámetro | Valores |
-|---|---|
-| `category` | Nombre exacto de la categoría |
-| `available` | `true` o `false` |
-| `page` | Entero positivo, por defecto `1` |
-| `limit` | Entero entre `1` y `100`, por defecto `10` |
-| `sortBy` | `name`, `price`, `duration`, `category`, `available` o `_id` (por defecto) |
-| `order` | `asc` (por defecto) o `desc` |
-
-```bash
-curl 'http://localhost:8080/api/services?category=Consultas&available=true'
-curl 'http://localhost:8080/api/services?page=2&limit=5&sortBy=price&order=desc'
-```
-
-La respuesta incluye `services`, `total` (cantidad tras aplicar filtros), `page`, `limit`,
-`totalPages`, `hasPrevPage` y `hasNextPage`. Una página fuera de rango devuelve una
-lista vacía. Si ningún servicio coincide, `totalPages` es `0`.
-
-## Validaciones de entrada
-
-| Endpoint | Validación con Zod |
-|---|---|
-| `POST /api/services` | Exige nombre, descripción y categoría con texto, duración entera positiva, precio no negativo y disponibilidad booleana. |
-| `PUT /api/services/:sid` | Acepta cambios parciales con las mismas reglas. Exige al menos un campo válido. |
-| `POST /api/bookings` | Exige nombre, email válido, fecha `AAAA-MM-DD`, hora `HH:mm` y estado `pending`, `confirmed` o `cancelled`. La reserva se crea con la lista de servicios vacía. |
-| `POST /api/bookings/:bid/services/:sid` | Valida ambos parámetros como ObjectId. La operación agrega una unidad por llamada y no requiere cuerpo. |
-| `GET /api/services` | Valida los parámetros de consulta según la tabla anterior. |
-
-Las entradas inválidas devuelven HTTP `400` con un objeto `{ "error": "Datos inválidos. …" }` antes de consultar MongoDB.
-
-## Consultar una reserva con sus servicios
-
-Reemplaza `ID_DE_RESERVA` e `ID_DE_SERVICIO` por los identificadores devueltos por la API.
-
-```bash
-curl -X POST http://localhost:8080/api/bookings/ID_DE_RESERVA/services/ID_DE_SERVICIO
-curl http://localhost:8080/api/bookings/ID_DE_RESERVA
-```
-
-El GET devuelve `clientName`, `clientEmail`, `date`, `time`, `status` y `services`.
-Cada elemento de `services` contiene `quantity` y, mediante `populate`, el documento
-del servicio con su nombre, descripción, duración, precio, categoría y disponibilidad.
-MongoDB guarda el ObjectId de ese servicio junto a la cantidad. Si el servicio
-referenciado fue eliminado, Mongoose devuelve `service: null`.
-
-## Modelos
-
-El proyecto cuenta con tres modelos de Mongoose:
-
-- **Service:** información de los servicios disponibles.
-- **Booking:** información de las reservas y referencias a servicios mediante ObjectId.
-- **Message:** estructura para mensajes.
-
-## Seguridad
-
-Las credenciales de conexión se almacenan en `.env`, archivo excluido del repositorio mediante `.gitignore`.
-
-El repositorio incluye `.env.example` como referencia para configurar las variables de entorno.
-
-## Vistas y actualización en tiempo real
-
-- `/views/services` muestra los servicios guardados en MongoDB.
-- `/views/bookings` muestra la fecha, hora y estado de las reservas.
-- Al crear, actualizar o eliminar un servicio mediante la API, Socket.io actualiza el listado en los navegadores conectados.
-
-Para comprobarlo, abre `http://localhost:8080/views/services` en dos pestañas y crea un servicio en tu base de pruebas:
-
-```bash
-curl -X POST http://localhost:8080/api/services -H 'Content-Type: application/json' -d '{"name":"Consulta de prueba","description":"Servicio para verificar la vista","duration":30,"price":25,"category":"Consultas","available":true}'
-```
-
-La API responde con HTTP 201 y el servicio aparece en ambas pestañas sin recargar.
-Puedes eliminar el registro con `DELETE /api/services/:sid` usando el ID de la respuesta.
+- `npm test` ejecuta las pruebas de validación, modelos, reglas de negocio y plantillas sin conexión a MongoDB.
+- `npm run test:integration` requiere MongoDB de pruebas sin autenticación en 127.0.0.1:27017. Crea una base con nombre aleatorio y la elimina al finalizar. No utiliza la URI de Atlas.
+- Para incluir Chromium, instala Playwright con `npm install --no-save --package-lock=false playwright@1.56.1`, ejecuta `npx playwright install chromium` y luego `CHECK_BROWSER=1 npm run test:integration`.

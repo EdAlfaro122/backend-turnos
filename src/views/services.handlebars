@@ -1,4 +1,4 @@
-<h1>Servicios</h1>
+<h1>{{title}}</h1>
 <p id="services-status" role="status"></p>
 <section id="services-list" aria-label="Listado de servicios">
   {{#each services}}
@@ -13,6 +13,6 @@
       </dl>
     </article>
   {{else}}
-    <p>No hay servicios registrados.</p>
+    <p>No hay servicios {{#if onlyAvailable}}disponibles{{else}}registrados{{/if}}.</p>
   {{/each}}
 </section>
