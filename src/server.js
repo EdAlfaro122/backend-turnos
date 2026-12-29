@@ -4,7 +4,8 @@ import connectDB from "./config/database.js";
 
 try {
   await connectDB();
-  createHttpServer().listen(config.port, () => {
+  const { server } = createHttpServer();
+  server.listen(config.port, () => {
     console.log(`Servidor en puerto ${config.port} (${config.nodeEnv})`);
   });
 } catch (error) {

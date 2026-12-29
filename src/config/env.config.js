@@ -10,8 +10,13 @@ for (const variable of requiredEnvVariables) {
   }
 }
 
+const port = Number(process.env.PORT);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT debe ser un entero entre 1 y 65535");
+}
+
 export const config = {
-  port: Number(process.env.PORT),
+  port,
   nodeEnv: process.env.NODE_ENV,
   mongoUri: process.env.MONGO_URI,
 };

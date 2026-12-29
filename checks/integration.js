@@ -7,7 +7,7 @@ import { createHttpServer } from "../src/http.js";
 
 // Base independiente y efímera. Nunca se utiliza el .env del proyecto.
 const dbName = "turnos_test_" + randomUUID().replaceAll("-", "");
-const server = createHttpServer();
+const { server, io } = createHttpServer();
 let browser;
 try {
   await mongoose.connect("mongodb://127.0.0.1:27017", { dbName, serverSelectionTimeoutMS: 5000 });
@@ -43,6 +43,7 @@ try {
     assert.equal(await page.evaluate(() => window.testMarker), true);
     await page.goto(url + "/views/services");
     await page.getByText("No disponible", { exact: true }).waitFor();
+    await page.waitForFunction(() => typeof socket !== "undefined" && socket.connected);
   }
   await request("POST", "/services", 201, { ...service, name: "Pilates", duration: 60, price: 0, available: false });
   await request("POST", "/services", 201, { ...service, name: "Cardio", category: "Individual", available: false });
@@ -85,7 +86,7 @@ try {
   console.log("Integración correcta", { navegador: Boolean(page) });
 } finally {
   if (browser) await browser.close();
-  if (server.listening) await new Promise(resolve => server.close(resolve));
+  await io.close();
   if (mongoose.connection.name === dbName && mongoose.connection.readyState === 1) {
     await mongoose.connection.dropDatabase();
   }

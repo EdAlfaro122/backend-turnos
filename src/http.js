@@ -4,6 +4,7 @@ import app from "./app.js";
 
 export function createHttpServer() {
   const server = createServer(app);
-  app.set("io", new Server(server));
-  return server;
+  const io = new Server(server);
+  app.set("io", io);
+  return { server, io };
 }
